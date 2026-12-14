@@ -533,6 +533,7 @@
         <div class="product-specs">
           <div class="spec-row"><span class="spec-key">口味</span><span class="spec-val">焦糖栗子</span></div>
           <div class="spec-row"><span class="spec-key">尺寸</span><span class="spec-val">僅 4 吋</span></div>
+          <div class="spec-row"><span class="spec-key">供應期間</span><span class="spec-val">僅 2027 年 1 月</span></div>
           <div class="spec-row"><span class="spec-key">一月檔期</span><span class="spec-val">1/2–3、<span style="white-space:nowrap">7–10</span>、<span style="white-space:nowrap">14–17</span>、21、<span style="white-space:nowrap">23–24</span>、<span style="white-space:nowrap">28–31</span></span></div>
           <div class="spec-row"><span class="spec-key">提前預訂</span><span class="spec-val">至少 3 天</span></div>
         </div>
@@ -689,11 +690,11 @@
           </div>
 
           <div class="type-card" id="card-chestnut">
-            <button type="button" class="type-row" data-type="焦糖栗子限定款 4吋（NT$920）" data-kind="round" data-price="920" onclick="chooseType(this)">
+            <button type="button" class="type-row" data-type="焦糖栗子限定款 4吋（NT$920）" data-kind="chestnut" data-price="920" onclick="chooseType(this)">
               <span class="type-thumb"><img data-thumb="chestnut" alt=""></span>
               <span>
                 <span class="type-name">焦糖栗子限定款</span>
-                <span class="type-meta">焦糖栗子｜4 吋<span class="m-hide">｜</span><br class="m-br">期間限定</span>
+                <span class="type-meta">焦糖栗子｜4 吋<span class="m-hide">｜</span><br class="m-br">僅 1 月供應</span>
               </span>
               <span class="type-price"><small>NT$</small>920</span>
             </button>
@@ -1113,6 +1114,9 @@
     // 🎄 聖誕花圈塔：只在這些日期供應（其他款式不受影響）
     聖誕花圈日期: [],
 
+    // 🌰 焦糖栗子限定款：只在這個區間內的開放日期供應（其他款式不受影響）
+    焦糖栗子區間: { 起: "2027-01-01", 迄: "2027-01-31" },
+
     // LINE 官方帳號
     lineID: "@852avowy",
 
@@ -1155,6 +1159,17 @@
   }
   const money = n => "NT$ " + n.toLocaleString("en-US");
   const XMAS_DATES = CONFIG.聖誕花圈日期.slice().sort();
+  const CHESTNUT_DATES = Object.keys(CONFIG.開放日期)
+    .filter(ds => ds >= CONFIG.焦糖栗子區間.起 && ds <= CONFIG.焦糖栗子區間.迄).sort();
+  // 款式若限定供應日期就回傳日期陣列，否則回傳 null
+  function limitedDates(kind){
+    return kind === "xmas" ? XMAS_DATES : kind === "chestnut" ? CHESTNUT_DATES : null;
+  }
+  function dateRangeText(list){
+    if(!list.length) return "";
+    const f = list[0], l = list[list.length-1];
+    return (+f.slice(5,7)) + "/" + (+f.slice(8)) + " – " + (+l.slice(5,7)) + "/" + (+l.slice(8));
+  }
   function xmasRange(){
     const f = XMAS_DATES[0], l = XMAS_DATES[XMAS_DATES.length-1];
     return (+f.slice(5,7)) + "/" + (+f.slice(8)) + " – " + (+l.slice(5,7)) + "/" + (+l.slice(8));
@@ -1238,8 +1253,18 @@
   function dateNote(ds){
     if(ds < calMinDate) return "";
     const base = CONFIG.開放日期[ds];
-    if(sel.kind === "xmas") return XMAS_DATES.includes(ds) ? (base || "門市取貨") : "";
+    const lim = limitedDates(sel.kind);
+    if(lim) return lim.includes(ds) ? (base || "門市取貨") : "";
     return base || "";
+  }
+
+  // 限定款的供應期間提示
+  function limitedNote(kind, tail){
+    if(kind === "xmas") return "聖誕花圈塔僅於 " + xmasRange() + " 供應" + tail;
+    if(kind === "chestnut") return CHESTNUT_DATES.length
+      ? "焦糖栗子限定款僅於 " + dateRangeText(CHESTNUT_DATES) + " 供應" + tail
+      : "焦糖栗子限定款目前無可預訂日期";
+    return "";
   }
 
   function setHint(text, warn){
@@ -1260,7 +1285,7 @@
 
   // 日曆跳到「目前款式最近可訂」的那個月
   function jumpToFirstOpen(){
-    const pool = (sel.kind==="xmas" ? XMAS_DATES : Object.keys(CONFIG.開放日期).sort());
+    const pool = limitedDates(sel.kind) || Object.keys(CONFIG.開放日期).sort();
     const first = pool.find(ds => ds >= calMinDate) || ymd(new Date());
     calYear = +first.slice(0,4); calMonth = +first.slice(5,7) - 1;
   }
@@ -1342,11 +1367,9 @@
     if(cur && !dateNote(cur)){
       // 已選的日期不適用新款式 → 清掉請客人重選
       $("f-date").value = "";
-      setHint(sel.kind==="xmas"
-        ? "聖誕花圈塔僅於 " + xmasRange() + " 供應，請重新選擇取貨日期"
-        : "此款式無法於原本選的日期取貨，請重新選擇取貨日期", true);
+      setHint(limitedNote(sel.kind, "，請重新選擇取貨日期") || "此款式無法於原本選的日期取貨，請重新選擇取貨日期", true);
     } else if(!cur){
-      setHint(sel.kind==="xmas" ? "聖誕花圈塔僅於 " + xmasRange() + " 供應" : "", false);
+      setHint(limitedNote(sel.kind, ""), false);
     }
     if(!$("f-date").value) jumpToFirstOpen();
     renderCal();
