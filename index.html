@@ -691,7 +691,8 @@
         <div class="spec-row"><span class="spec-key">規格</span><span class="spec-val">每顆 560 g</span></div>
         <div class="spec-row" id="panPriceRow"><span class="spec-key">價格</span><span class="spec-val" id="panPriceLine"></span></div>
         <div class="spec-row"><span class="spec-key">自取</span><span class="spec-val"><span data-pan-days></span> · 可與蛋糕同日</span></div>
-        <div class="spec-row"><span class="spec-key">宅配</span><span class="spec-val"><span data-pan-ship></span> 統一寄出 · 運費 NT$ <span data-pan-fee></span><br>訂單收到 <span data-pan-cutoff></span> 為止</span></div>
+        <div class="spec-row"><span class="spec-key">宅配</span><span class="spec-val"><span data-pan-ship></span> 統一寄出 · 運費 NT$ <span data-pan-fee></span></span></div>
+        <div class="spec-row"><span class="spec-key">收單</span><span class="spec-val">至 <span data-pan-cutoff></span> 為止</span></div>
         <!-- 保存方式：常溫 14 天為 Kevin 2026-12-21 確認；其餘為一般做法 -->
         <div class="spec-row" id="panStorageRow"><span class="spec-key">保存</span><span class="spec-val">常溫 14 天 · 陰涼乾燥處，不需冷藏<br>開封後密封保存、盡早食用</span></div>
       </div>
@@ -1269,14 +1270,15 @@
       { id:"classic", 名稱:"原味潘納朵尼",       規格:"560 g", 價格:1080, 標籤:"" },
     ],
     潘納朵尼每款上限: 6,
-    minDays潘納朵尼: 3,
+    minDays潘納朵尼: 1,
     // 潘納朵尼只在這個區間內的開放日期供應
     潘納朵尼區間: { 起: "2026-12-01", 迄: "2027-01-31" },
     // 潘納朵尼只有這幾天可以到門市自取（其他時間請客人到潘納朵尼預訂頁選宅配）；與潘納朵尼預訂頁保持一致
     潘納朵尼自取日期: ["2026-12-26", "2026-12-27"],
     潘納朵尼宅配運費: 190,
     潘納朵尼宅配寄出日: "2026-12-28",   // 宅配統一在這天寄出
-    潘納朵尼宅配提前天數: 3,            // 寄出日前幾天截止收單（3 → 12/25 收完）
+    // 潘納朵尼收單截止（台灣時間，24 小時制）；過了自取加購和宅配說明都會自動關閉。與潘納朵尼預訂頁保持一致
+    潘納朵尼收單截止: "2026-12-24T12:00",
     // 潘納朵尼預訂頁的網址（兩頁放在同一個網域底下時，用相對路徑即可）
     潘納朵尼網址: "../panettone/",
 
@@ -1341,9 +1343,12 @@
   const PAN_DATES = Object.keys(CONFIG.開放日期)
     .filter(ds => ds >= CONFIG.潘納朵尼區間.起 && ds <= CONFIG.潘納朵尼區間.迄 && CONFIG.潘納朵尼自取日期.includes(ds)).sort();
   // 還來得及預訂的潘納朵尼自取日
+  const PAN_DEADLINE = new Date(CONFIG.潘納朵尼收單截止 + ":00+08:00");   // 固定用台灣時間判斷
+  const panOpenNow = () => Date.now() < PAN_DEADLINE.getTime();
+  const PAN_OPEN = panOpenNow();
   const PAN_LEFT = (function(){
     const d = new Date(); d.setDate(d.getDate() + CONFIG.minDays潘納朵尼);
-    return PAN_DATES.filter(ds => ds >= ymd(d));
+    return PAN_OPEN ? PAN_DATES.filter(ds => ds >= ymd(d)) : [];
   })();
   const panDay = (ds, dow) => (+ds.slice(5,7)) + "/" + (+ds.slice(8)) + (dow ? "（" + DOW[new Date(+ds.slice(0,4), +ds.slice(5,7)-1, +ds.slice(8)).getDay()] + "）" : "");
   const PAN_DAYS_TXT = PAN_DATES.map(ds => panDay(ds, true)).join("、") || "指定日期";
@@ -1352,18 +1357,15 @@
   document.querySelectorAll("[data-pan-fee]").forEach(el => el.textContent = PAN_FEE_TXT);
   const PAN_SHIP_TXT = panDay(CONFIG.潘納朵尼宅配寄出日, true);
   document.querySelectorAll("[data-pan-ship]").forEach(el => el.textContent = PAN_SHIP_TXT);
-  const PAN_SHIP_CUTOFF = (function(){
-    const s = CONFIG.潘納朵尼宅配寄出日, d = new Date(+s.slice(0,4), +s.slice(5,7)-1, +s.slice(8));
-    d.setDate(d.getDate() - (CONFIG.潘納朵尼宅配提前天數 || 0));
-    return ymd(d);
-  })();
-  const PAN_SHIP_ON = ymd(new Date()) <= PAN_SHIP_CUTOFF;
-  document.querySelectorAll("[data-pan-cutoff]").forEach(el => el.textContent = panDay(PAN_SHIP_CUTOFF, true));
+  const PAN_DEADLINE_HM = CONFIG.潘納朵尼收單截止.slice(11,16);
+  const PAN_DEADLINE_TXT = panDay(CONFIG.潘納朵尼收單截止.slice(0,10), true) + (PAN_DEADLINE_HM === "12:00" ? "中午 12:00" : " " + PAN_DEADLINE_HM);
+  const PAN_SHIP_ON = PAN_OPEN;
+  document.querySelectorAll("[data-pan-cutoff]").forEach(el => el.textContent = PAN_DEADLINE_TXT);
   $("panAddonNote").innerHTML = (PAN_LEFT.length
-      ? "潘納朵尼門市自取僅限 " + PAN_LEFT.map(ds => panDay(ds, true)).join("、") + "，加購後取貨日只能選這幾天。" + (PAN_SHIP_ON ? "想宅配潘納朵尼，" : "")
+      ? "潘納朵尼收單到 " + PAN_DEADLINE_TXT + " 為止，門市自取僅限 " + PAN_LEFT.map(ds => panDay(ds, true)).join("、") + "，加購後取貨日只能選這幾天。" + (PAN_SHIP_ON ? "想宅配潘納朵尼，" : "")
       : "潘納朵尼的門市自取已截止預訂，")
     + (PAN_SHIP_ON
-        ? '請到 <a href="' + esc(CONFIG.潘納朵尼網址) + '">潘納朵尼預訂頁</a> 選宅配（' + PAN_SHIP_TXT + " 統一寄出，訂單收到 " + panDay(PAN_SHIP_CUTOFF, true) + " 為止，運費 NT$ " + PAN_FEE_TXT + "）。"
+        ? '請到 <a href="' + esc(CONFIG.潘納朵尼網址) + '">潘納朵尼預訂頁</a> 選宅配（' + PAN_SHIP_TXT + " 統一寄出，運費 NT$ " + PAN_FEE_TXT + "）。"
         : "宅配也已截止收單。");
   const pan = {}; PAN.forEach(p => pan[p.id] = 0);
   const panCount = () => PAN.reduce((a,p) => a + pan[p.id], 0);
@@ -1731,6 +1733,11 @@
 
   // Validation step 1
   function goToPayment(){
+    // 頁面開著的期間過了潘納朵尼收單時間 → 不再收加購
+    if(panCount() && !panOpenNow()){
+      alert("潘納朵尼已於 " + PAN_DEADLINE_TXT + " 截止收單，頁面將重新整理。");
+      location.reload(); return;
+    }
     const keys = ["type"];
     if(sel.kind==="letter") keys.push("letter");
     keys.push("qty","date","time","name","phone");
