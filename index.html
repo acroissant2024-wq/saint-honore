@@ -1815,19 +1815,30 @@
           qty=get("f-qty"),date=get("f-date"),time=get("f-time"),
           letter=sel.kind==="letter"?get("f-letter"):"",note=get("f-note");
 
-    // Google Forms 串接
-    const GOOGLE_FORM_URL="https://docs.google.com/forms/d/e/1FAIpQLSfr7bGAneA6P5bw25tm4mGbAYqqQ4HWG3sNO2cMNr0e3kFR2g/formResponse";
-    const fd=new FormData();
-    fd.append("entry.751110428",  name);
-    fd.append("entry.1608593785", phone);
-    fd.append("entry.814125624",  type + (panCount() ? "；" + panText(true) : ""));
-    fd.append("entry.750592462",  letter||"—");
-    fd.append("entry.102950312",  qty + (panCount() ? "＋潘納朵尼 " + panCount() + " 個" : ""));
-    fd.append("entry.2090225164", date);
-    fd.append("entry.1482567989", time);
-    fd.append("entry.1060073663", selectedPay==="linepay"?"LINE Pay":"銀行轉帳");
-    fd.append("entry.975647713",  (panCount() ? "【含潘納朵尼加購】應付金額：" + totalText() + (note ? "\n" : "") : "") + note);
-    fetch(GOOGLE_FORM_URL,{method:"POST",mode:"no-cors",body:fd}).catch(()=>{});
+    // Google Forms 串接：聖多諾黑寫進原本的「聖多諾黑蛋糕預訂單」，加購的潘納朵尼另外寫進「潘納朵尼預訂單」；
+    // 兩種一起訂時各寫一筆，並在備註互相註明
+    const SH_FORM_URL  = "https://docs.google.com/forms/d/e/1FAIpQLSfr7bGAneA6P5bw25tm4mGbAYqqQ4HWG3sNO2cMNr0e3kFR2g/formResponse";
+    const PAN_FORM_URL = "https://docs.google.com/forms/d/e/1FAIpQLScs_pMLKC5Ma74kmyfoy4aWGWYjytkkHPTrk46unw_IHoJRfQ/formResponse";
+    const payName = selectedPay==="linepay"?"LINE Pay":"銀行轉帳";
+    const panN = panCount();
+    const sendForm = (url, itemTxt, letterTxt, qtyTxt, remark) => {
+      const fd = new FormData();
+      fd.append("entry.751110428",  name);
+      fd.append("entry.1608593785", phone);
+      fd.append("entry.814125624",  itemTxt);
+      fd.append("entry.750592462",  letterTxt || "—");
+      fd.append("entry.102950312",  qtyTxt);
+      fd.append("entry.2090225164", date);
+      fd.append("entry.1482567989", time);
+      fd.append("entry.1060073663", payName);
+      fd.append("entry.975647713",  remark);
+      fetch(url, {method:"POST", mode:"no-cors", body:fd}).catch(()=>{});
+    };
+    sendForm(SH_FORM_URL, type, letter, qty,
+      (panN ? "【同時預訂潘納朵尼】" + panText(true) + "（另記在潘納朵尼訂單表）｜兩項合計應付金額：" + totalText() + (note ? "\n" : "") : "") + note);
+    if(panN) sendForm(PAN_FORM_URL, panText(true), "", "共 " + panN + " 個",
+      "【聖多諾黑預訂頁】【同時預訂聖多諾黑】" + type + (letter ? "｜" + letter : "") + " ×" + qty +
+      "（另記在聖多諾黑訂單表）｜兩項合計應付金額：" + totalText() + (note ? "\n" + note : ""));
 
     const rows=[
       ["姓名",name],["電話",phone],["款式",type],
